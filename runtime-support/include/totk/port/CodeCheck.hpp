@@ -63,6 +63,7 @@ inline bool codeMatches(std::uintptr_t base, std::span<const Site> sites, const 
             (wantSecond && second != wantSecond && !totk::engine::chainedAbsoluteTail(address, first))) {
             Logging.Log("[%s] %s offset=%p expected=%08x,%08x actual=%08x,%08x", owner, tag,
                         reinterpret_cast<void*>(address - base), wantFirst, wantSecond, first, second);
+            totk::suite::reportDiffers(owner, nullptr, address - base, first);
             return false;
         }
     }

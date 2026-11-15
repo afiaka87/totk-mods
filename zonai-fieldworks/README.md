@@ -1,4 +1,23 @@
-# Zonai Fieldworks v0.9.15
+# Zonai Fieldworks v0.9.16
+
+## Changes in v0.9.16
+
+- Fixed: with some cheats or merged patches enabled, the Fieldworks page never appeared on the
+  ability wheel and every member stayed off. Fieldworks identifies the game version from six places
+  in the game's code, and it required all six to be unchanged. A cheat that rewrites one of them
+  (the "Jump Higher" / "Jump Boost" cheats do) made it treat the game as an unknown version. It now
+  accepts up to two changed places, as long as only one game version fits.
+- When a cheat or another mod has changed game code a member needs, Fieldworks shows two lines of
+  yellow text at the top of the screen for about a minute after the game starts. The first line
+  names the members affected and, when the changed place is one a known cheat rewrites, the likely
+  cause. The second line says what was turned off. Only that part is turned off; a member that
+  cannot start at all is gray on the Fieldworks page. The text is English only for now.
+- The start-up log lists every changed place (`GAME_CODE_CHANGED` and `CODE_CONFLICT` lines).
+- The members are the same versions as in v0.9.15.
+- Played on Citron at 1.2.1 with a "Jump Higher" cheat enabled: the page appears, the notice shows
+  and the cheat keeps working. Played without cheats at 1.2.1 and 1.4.3: no notice, the page
+  appears and Zonai Hookshot works. Not played on a Switch. No cheat that turns off a whole member
+  has been tried.
 
 ## Changes in v0.9.15
 
@@ -95,7 +114,8 @@ The standalone releases are still the right choice if you only want one or two o
 
 Every member keeps the controls and behaviour of its standalone release. Read its README for how
 to use it. Zonai Hookshot, Material Columns, BotW Abilities, Bivouac and Zonai Survey are newer
-here than their own folders; the differences are the v0.9.15 changes above.
+here than their own folders; the differences are the v0.9.15 changes above. _(v0.9.16: the members
+also report failed code checks to Fieldworks; their standalone folders do not have that yet.)_
 
 Ultimate Ascend and Drive-by are patch-file mods. They are not part of Fieldworks and can be
 installed next to it.
@@ -103,8 +123,8 @@ installed next to it.
 ## Requirements
 
 - Tears of the Kingdom **1.2.1** or **1.4.3**.
-- Emulator download (v0.9.15): played on Citron at both versions (see Known issues).
-- Switch download (v0.9.15): for a Switch running Atmosphere, and for Ryujinx/Ryubing. Not played
+- Emulator download (v0.9.16): played on Citron at both versions (see Known issues).
+- Switch download (v0.9.16): for a Switch running Atmosphere, and for Ryujinx/Ryubing. Not played
   yet; v0.9.9 was played on a Switch at 1.2.1 and 1.4.3 with The Second Quest.
 - Other game versions are untested. Material Columns, Self Recall and Zonai Survey support other
   versions on their own, but the Fieldworks wheel page is only available on 1.2.1 and 1.4.3.
@@ -158,6 +178,13 @@ since v0.9.15, the text archive of every language.
 
 ## Known issues
 
+- Cheats and patch-file mods that rewrite game code a member uses turn that part of the member
+  off (see v0.9.16). If the Fieldworks page is missing, or the yellow notice appears, disable
+  cheats one at a time to find the one responsible, and please report it with the start-up log.
+  With three or more of the six version-check places changed, Fieldworks still cannot identify the
+  game and stays off; the log then says `unknown game build`.
+- The notice cannot be shown when Zonai Survey's text drawing cannot start, and a few checks that
+  run after start-up (two, on 1.4.3) are only written to the log.
 - After switching Zonai Hookshot off, the paraglider was invisible once during testing. It did not
   happen again and the cause is not known.
 - Phantom Foothold cannot be switched for terrain that is already loaded (see above).
@@ -172,7 +199,7 @@ since v0.9.15, the text archive of every language.
   budgets to it; the tables in the download have not been the ones loaded.
 - Fieldworks now adds its text to every language's text archive, not only English. Languages other
   than English have not been played with The Second Quest.
-- The Switch download (v0.9.15) has not been played. Its v0.9.9 base was played on a Switch with
+- The Switch download (v0.9.16) has not been played, and neither was v0.9.15's. Its v0.9.9 base was played on a Switch with
   The Second Quest, but not on Ryujinx/Ryubing or on a Switch without The Second Quest. Fleet Sync
   and Cryonis have not been checked on a Switch at 1.2.1.
 - With The Second Quest on Ryujinx/Ryubing, which copy of a shared file is loaded has not been checked.

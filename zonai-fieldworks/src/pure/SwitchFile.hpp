@@ -73,4 +73,18 @@ inline std::size_t switchCaption(const char16_t* name, bool saved, Pending pendi
     return at;
 }
 
+// A grayed wedge: "Bivouac: Off (a cheat or mod blocks it)", or on a game version the member does not
+// support, "Bivouac: Not on this game version".
+inline std::size_t blockedCaption(const char16_t* name, bool supportedVersion, const text::Switches& words,
+                                  char16_t* out, std::size_t capacity) {
+    std::size_t at = 0;
+    if (!capacity) return 0;
+    for (; *name && at + 1 < capacity; ++name) out[at++] = *name;
+    for (const char16_t* text = supportedVersion ? words.blocked : words.wrongVersion;
+         *text && at + 1 < capacity; ++text)
+        out[at++] = *text;
+    out[at] = u'\0';
+    return at;
+}
+
 }  // namespace fieldworks::pure

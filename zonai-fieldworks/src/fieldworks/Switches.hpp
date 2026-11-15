@@ -12,8 +12,14 @@ namespace fieldworks::switches {
 
 inline constexpr char kFile[] = "sdcard:/ZonaiFieldworks/settings.txt";
 
+// `supportedVersion`: every member supports this game version, so one that could not start was blocked by
+// a cheat or another mod.
 void configure(const totk::suite::Member* members, const char* const* icons, const bool* supported,
-               std::size_t count);
+               std::size_t count, bool supportedVersion);
+
+// Two lines of plain text shown once at the top of the screen, a few seconds after the switches are read.
+// It is drawn with Zonai Survey's label text; false when Survey could not start, so nothing can be drawn.
+bool setNotice(const char* line1, const char* line2);
 
 // Called on every controller update, before the members' own controller hooks.
 void tick();

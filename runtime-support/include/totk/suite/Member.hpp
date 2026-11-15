@@ -43,6 +43,19 @@ inline std::uint32_t checkedCode(std::uintptr_t address) {
 #endif
 }
 
+// Defined by Fieldworks. A member found game code that reads differently from the game it supports (a
+// cheat or another mod rewrote it) and left something of itself off. Fieldworks names it on screen.
+void codeDiffers(const char* owner, const char* part, std::uintptr_t offset, std::uint32_t found);
+
+// Call where a code check fails: `owner` is the log name, `part` what the player loses (or null),
+// `offset` the place in the game's code (0 when unknown) and `found` the word read there.
+inline void reportDiffers([[maybe_unused]] const char* owner, [[maybe_unused]] const char* part,
+                          [[maybe_unused]] std::uintptr_t offset, [[maybe_unused]] std::uint32_t found) {
+#ifdef TOTK_SUITE_MEMBER
+    codeDiffers(owner, part, offset, found);
+#endif
+}
+
 }  // namespace totk::suite
 
 #define TOTK_SUITE_CONCAT_INNER(a, b) a##b

@@ -53,6 +53,7 @@ inline bool codeMatches(std::uintptr_t base, std::span<const CodeSite> sites, co
             Logging.Log("[%s] %s offset=%p expected=%08x,%08x actual=%08x,%08x", owner, tag,
                         reinterpret_cast<void *>(site.offset), site.first, site.second, first,
                         second);
+            totk::suite::reportDiffers(owner, nullptr, site.offset, first);
             return false;
         }
     }

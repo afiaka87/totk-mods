@@ -10,6 +10,11 @@
 #include "pure/SwitchFile.hpp"
 #include "totk/engine/SdCardMount.hpp"
 
+namespace zonai_survey::suite {
+void notice(const char* line1, const char* line2, unsigned frames);
+unsigned noticeDrawn();
+}  // namespace zonai_survey::suite
+
 namespace fieldworks::switches {
 namespace {
 
@@ -20,7 +25,11 @@ constexpr std::uint32_t kPathNotFound = 0x202, kPathAlreadyExists = 0x402;  // f
 constexpr unsigned kRetryTicks = 30, kTries = 20;
 // After a member is told it is off, its hooks run its code this many more updates (about a second) to clean up.
 constexpr unsigned kStopTicks = 60;
-constexpr std::size_t kPhantom = 0, kBotw = 4;
+constexpr std::size_t kPhantom = 0, kBotw = 4, kSurvey = 7;
+// The start-up notice is drawn with Zonai Survey's label text, a few seconds after controller updates
+// begin. It stays one minute from its first drawn frame and is given up after kNoticeGiveUpTicks updates.
+constexpr unsigned kNoticeStartTicks = 120, kNoticeFrames = 1u << 30, kNoticeGiveUpTicks = 36000;
+constexpr u64 kNoticeShowTicks = 60ull * 19200000ull;  // svcGetSystemTick counts 19.2 MHz
 
 const totk::suite::Member* g_members{};
 const char* const* g_icons{};
@@ -39,6 +48,15 @@ bool g_read = false;
 unsigned g_ticks = 0, g_readTries = 0, g_writeTries = 0;
 bool g_dirty = false;
 char16_t g_captions[kMembers][64];
+bool g_supportedVersion = true;
+
+enum class NoticeState : unsigned char { None, Waiting, Showing, Done };
+NoticeState g_noticeState = NoticeState::None;
+char g_noticeLines[2][96]{};
+unsigned g_noticeDrawnAtStart = 0, g_noticeStartTick = 0;
+u64 g_noticeFirstDrawn = 0;
+// Survey's hooks run its code while the notice shows, whatever Survey's own switch says.
+bool g_surveyHeld = false;
 
 enum class Read { Present, Missing, Retry };
 
@@ -97,8 +115,39 @@ pure::Pending pending(std::size_t i) {
 }
 
 void routeHooks(std::size_t i, bool on) {
+    if (i == kSurvey && g_surveyHeld) return;  // already on for the notice; released in tickNotice
     gates::apply(i, on);
     if (i == kPhantom) climb::apply(on);
+}
+
+void tickNotice(unsigned now) {
+    if (g_noticeState == NoticeState::Waiting && now >= kNoticeStartTicks) {
+        if (g_phase[kSurvey] == Phase::Off) {
+            gates::apply(kSurvey, true);
+            g_surveyHeld = true;
+        }
+        zonai_survey::suite::notice(g_noticeLines[0], g_noticeLines[1], kNoticeFrames);
+        g_noticeDrawnAtStart = zonai_survey::suite::noticeDrawn();
+        g_noticeStartTick = now;
+        g_noticeState = NoticeState::Showing;
+        Logging.Log("[fieldworks] NOTICE_POSTED survey_hooks_held=%u", g_surveyHeld);
+    } else if (g_noticeState == NoticeState::Showing) {
+        const unsigned drawn = zonai_survey::suite::noticeDrawn() - g_noticeDrawnAtStart;
+        if (drawn == 0) {
+            if (now - g_noticeStartTick < kNoticeGiveUpTicks) return;
+        } else {
+            if (g_noticeFirstDrawn == 0) g_noticeFirstDrawn = svcGetSystemTick();
+            if (svcGetSystemTick() - g_noticeFirstDrawn < kNoticeShowTicks) return;
+        }
+        zonai_survey::suite::notice("", "", 0);
+        if (g_surveyHeld) {
+            g_surveyHeld = false;
+            if (g_phase[kSurvey] == Phase::Off) gates::apply(kSurvey, false);
+        }
+        g_noticeState = NoticeState::Done;
+        Logging.Log("[fieldworks] NOTICE_DONE drawn_frames=%u seconds=%u", drawn,
+                    g_noticeFirstDrawn ? unsigned((svcGetSystemTick() - g_noticeFirstDrawn) / 19200000ull) : 0u);
+    }
 }
 
 // The member is told first, while its hooks are still off; then they are routed to its code.
@@ -167,11 +216,17 @@ void applyPending() {
 
 // --- wheel page ---------------------------------------------------------------------------------
 bool abilitiesShown() { return g_phase[kBotw] != Phase::Off; }
-const char* icon(std::size_t wedge) { return wedge < g_count && g_supported[wedge] ? g_icons[wedge] : nullptr; }
-bool valid(std::size_t wedge) { return icon(wedge) != nullptr; }
+// A member that could not start keeps its icon, grayed, with a caption that says why.
+const char* icon(std::size_t wedge) { return wedge < g_count ? g_icons[wedge] : nullptr; }
+bool valid(std::size_t wedge) { return wedge < g_count && g_supported[wedge]; }
 bool checked(std::size_t wedge) { return valid(wedge) && g_saved[wedge]; }
 const char16_t* caption(std::size_t wedge) {
-    if (!valid(wedge)) return u"";
+    if (wedge >= g_count) return u"";
+    if (!valid(wedge)) {
+        pure::blockedCaption(g_members[wedge].caption, g_supportedVersion, text::switches(), g_captions[wedge],
+                             std::size(g_captions[wedge]));
+        return g_captions[wedge];
+    }
     pure::switchCaption(g_members[wedge].caption, g_saved[wedge], pending(wedge), wedge == kPhantom,
                         text::switches(), g_captions[wedge], std::size(g_captions[wedge]));
     return g_captions[wedge];
@@ -189,14 +244,27 @@ constexpr botw_abilities::wheel::ExtraPage kPage{abilitiesShown, icon, valid, ch
 }  // namespace
 
 void configure(const totk::suite::Member* members, const char* const* icons, const bool* supported,
-               std::size_t count) {
+               std::size_t count, bool supportedVersion) {
     g_members = members;
     g_icons = icons;
     g_count = count < kMembers ? count : kMembers;
+    g_supportedVersion = supportedVersion;
     for (std::size_t i = 0; i < g_count; ++i) {
         g_ids[i] = members[i].id;
         g_supported[i] = supported[i];
     }
+}
+
+bool setNotice(const char* line1, const char* line2) {
+    if (g_count <= kSurvey || !g_supported[kSurvey] || !gates::fits(kSurvey)) return false;
+    const char* lines[2]{line1, line2};
+    for (std::size_t i = 0; i < 2; ++i) {
+        std::size_t at = 0;
+        for (const char* p = lines[i]; p && *p && at + 1 < sizeof(g_noticeLines[i]); ++p) g_noticeLines[i][at++] = *p;
+        g_noticeLines[i][at] = '\0';
+    }
+    g_noticeState = NoticeState::Waiting;
+    return true;
 }
 
 void tick() {
@@ -217,6 +285,7 @@ void tick() {
         return;
     }
     applyPending();
+    tickNotice(now);
     if (__atomic_load_n(&g_dirty, __ATOMIC_ACQUIRE) && now % kRetryTicks == 0 && g_writeTries < kTries) {
         __atomic_store_n(&g_dirty, false, __ATOMIC_RELEASE);
         if (!writeFile()) {
