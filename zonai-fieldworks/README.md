@@ -1,4 +1,23 @@
-# Zonai Fieldworks v0.9.16
+# Zonai Fieldworks v0.9.17
+
+## Changes in v0.9.17
+
+- New **TKMM downloads**, one for emulators and one for the Switch. Install them in TKMM like any
+  other mod and let TKMM merge Fieldworks' game files with your other mods. They are the regular
+  downloads without the `romfs/Fieldworks/Merge` folder.
+- Fixed: installed through TKMM, Fieldworks' own merge of shared game files never worked. TKMM
+  removes the game version from the names of files a mod adds itself, so Fieldworks could not find
+  its merge data, and each shared file was loaded twice at start-up. Fieldworks now checks that all
+  of its merge data is there before it starts, and leaves the game's file loads alone when any of it
+  is missing. TKMM's own merge of Fieldworks' files was not affected.
+- Switch download: the start-up log also records whether the Switch is docked and how much memory
+  is in use while the game loads its files.
+- The members are the same versions as in v0.9.16.
+- Played on Citron at 1.2.1: the emulator TKMM download merged in TKMM with The Second Quest. The
+  game starts, the Fieldworks page works and The Second Quest's title is on the main menu.
+- Played on Citron at 1.2.1 and 1.4.3: the regular emulator download next to The Second Quest.
+  Fieldworks' own merge ran, the game starts, the Fieldworks page works and The Second Quest's
+  title is on the main menu.
 
 ## Changes in v0.9.16
 
@@ -123,15 +142,23 @@ installed next to it.
 ## Requirements
 
 - Tears of the Kingdom **1.2.1** or **1.4.3**.
-- Emulator download (v0.9.16): played on Citron at both versions (see Known issues).
-- Switch download (v0.9.16): for a Switch running Atmosphere, and for Ryujinx/Ryubing. Not played
-  yet; v0.9.9 was played on a Switch at 1.2.1 and 1.4.3 with The Second Quest.
+- Emulator download (v0.9.17): played on Citron (see Known issues).
+- Switch download (v0.9.17): for a Switch running Atmosphere, and for Ryujinx/Ryubing. v0.9.16 with
+  test logging was played on a Switch at 1.2.1, docked and handheld, with two other mods merged by
+  TKMM; v0.9.9 was played on a Switch at 1.2.1 and 1.4.3 with The Second Quest.
+- TKMM downloads (v0.9.17): for TKMM (Tears of the Kingdom Mod Manager). Pick the emulator or the
+  Switch one to match where you play.
 - Other game versions are untested. Material Columns, Self Recall and Zonai Survey support other
   versions on their own, but the Fieldworks wheel page is only available on 1.2.1 and 1.4.3.
 
 ## Install
 
-**Emulator (Citron and similar):**
+**TKMM:** install the TKMM download that matches where you play (emulator or Switch) in TKMM, the
+same way as any other mod, then merge. Disable the standalone copy of every member in TKMM (TKMM
+gives each code mod its own slot, so slot conflicts do not apply there). Do not also install the
+regular download by hand.
+
+**Emulator (Citron and similar), without TKMM:**
 
 1. Extract `Zonai Fieldworks/` into the emulator's mod folder for the game
    (`load/0100F2C0115B6000/`).
@@ -195,13 +222,15 @@ since v0.9.15, the text archive of every language.
 - The Second Quest is the only other mod the shared-file change was tried with. If your emulator or
   mod manager loads Fieldworks' copy of a shared file and not the other mod's, the other mod still
   loses its changes to that file. Citron loads the copy from the folder whose name sorts first.
-- In testing, the test setup's resource-size table was the one loaded and Fieldworks added its
-  budgets to it; the tables in the download have not been the ones loaded.
+- In testing, the resource-size table loaded was the test setup's or The Second Quest's, and
+  Fieldworks added its budgets to it; the tables in the download have not been the ones loaded.
 - Fieldworks now adds its text to every language's text archive, not only English. Languages other
   than English have not been played with The Second Quest.
-- The Switch download (v0.9.16) has not been played, and neither was v0.9.15's. Its v0.9.9 base was played on a Switch with
-  The Second Quest, but not on Ryujinx/Ryubing or on a Switch without The Second Quest. Fleet Sync
-  and Cryonis have not been checked on a Switch at 1.2.1.
+- The Switch download (v0.9.17) has not been played. v0.9.16 with test logging was played on a
+  Switch at 1.2.1 with Magic of the Kingdom and Weapons of Legend Redux, and v0.9.9 with The Second
+  Quest; neither on Ryujinx/Ryubing. Fleet Sync and Cryonis have not been checked on a Switch at 1.2.1.
+- The TKMM downloads were tried with The Second Quest only, and only the emulator one, on Citron at
+  1.2.1. When two mods change the same entry in a shared file, TKMM decides which change wins.
 - With The Second Quest on Ryujinx/Ryubing, which copy of a shared file is loaded has not been checked.
 - Ryujinx closed once during a shield surf with Daruk's Protection up. It did not happen again and
   the cause is not known.

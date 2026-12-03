@@ -3,12 +3,14 @@
 
 #if FIELDWORKS_SD_REPORT
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 #include <lib.hpp>
 #include <nn/fs.h>
+#include <nn/oe.h>
 
 #include "totk/engine/SdCardMount.hpp"
 
@@ -25,8 +27,9 @@ constexpr unsigned kWriteTicks = 300, kTries = 20;
 char g_text[kCapacity];
 std::size_t g_used{};     // reserved by the threads that log; text below it may still be copying
 bool g_full{};            // a line did not fit: nothing more is kept
-std::size_t g_written{};  // controller thread only
-unsigned g_failures{};    // controller thread only
+std::atomic_flag g_writing = ATOMIC_FLAG_INIT;  // one writer at a time: controller or file-load thread
+std::size_t g_written{};                        // under g_writing
+unsigned g_failures{};                          // under g_writing
 
 // Log lines come from several threads. Each reserves its bytes first; a line that does not fit ends the
 // report, so the file is the start of the session and stays one size.
@@ -64,16 +67,44 @@ bool write(std::size_t size) {
     return !result.IsFailure();
 }
 
+// Skipped when another thread is writing; that write or the next call covers the text.
+void flush() {
+    if (g_writing.test_and_set(std::memory_order_acquire)) return;
+    const std::size_t size = __atomic_load_n(&g_used, __ATOMIC_ACQUIRE);
+    if (size != g_written && g_failures < kTries) {
+        if (write(size)) {
+            g_written = size;
+        } else {
+            ++g_failures;
+        }
+    }
+    g_writing.clear(std::memory_order_release);
+}
+
+void logMode(const char* at, unsigned count) {
+    u64 total = 0, used = 0;
+    svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
+    svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
+    Logging.Log("[fieldworks] START_PROGRESS at=%s count=%u docked=%d performance=%x total=%lu used=%lu", at, count,
+                nn::oe::GetOperationMode() == nn::oe::OperationMode_Docked,
+                static_cast<unsigned>(nn::oe::GetPerformanceMode()), total, used);
+}
+
 }  // namespace
 
 void tick(unsigned now) {
     if (now != 1 && now % kWriteTicks != 0) return;
-    const std::size_t size = __atomic_load_n(&g_used, __ATOMIC_ACQUIRE);
-    if (size == g_written || g_failures >= kTries) return;
-    if (write(size)) {
-        g_written = size;
-    } else {
-        ++g_failures;
+    if (now == 1) logMode("first_controller_update", now);
+    flush();
+}
+
+void fileLoaded(unsigned count) {
+    constexpr unsigned kCounts[] = {1, 4, 16, 64, 128, 256, 512, 1024, 2048, 4096};
+    for (const unsigned at : kCounts) {
+        if (count != at) continue;
+        logMode("file_loads", count);
+        flush();
+        return;
     }
 }
 

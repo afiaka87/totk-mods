@@ -7,6 +7,7 @@
 #include <lib.hpp>
 #include <nn/fs.h>
 
+#include "fieldworks/StartupReport.hpp"
 #include "pure/merge/GameData.hpp"
 #include "pure/merge/Manifest.hpp"
 #include "pure/merge/Messages.hpp"
@@ -98,6 +99,21 @@ bool isOwn(const merge::Entry& e, const Peek& seen) {
     return seen.ok && seen.packed == e.packed && seen.unpacked == e.size;
 }
 
+// The first listed entry whose merge data cannot be opened, or null when every entry's can.
+const merge::Entry* missingData(std::uint32_t& missing) {
+    const merge::Entry* first = nullptr;
+    missing = 0;
+    for (std::uint32_t i = 0; i < g_manifest.count; ++i) {
+        char path[320];
+        std::snprintf(path, sizeof(path), "content:/%s", g_manifest.entries[i].delta);
+        File delta(path);
+        if (delta.ok && delta.size > 0) continue;
+        if (!first) first = &g_manifest.entries[i];
+        ++missing;
+    }
+    return first;
+}
+
 // Reads the list once. A failed read is tried again on later loads, a few times.
 bool manifestReady() {
     for (;;) {
@@ -114,8 +130,14 @@ bool manifestReady() {
     ++g_manifestTries;
     Logging.Log("[fieldworks] SHARED_LIST file=%s game=%s ok=%u entries=%u bytes=%ld fs=%x try=%u", kManifestFile,
                 g_version, ok, g_manifest.count, static_cast<long>(file.size), file.result, g_manifestTries);
-    g_manifestState.store(ok ? kReady : g_manifestTries >= kManifestTries ? kUnusable : kUnread);
-    return ok;
+    // TKMM writes a mod's own files without their version names (TKMM issue 186); a partial set merges nothing.
+    std::uint32_t missing = 0;
+    const merge::Entry* gone = ok ? missingData(missing) : nullptr;
+    if (gone)
+        Logging.Log("[fieldworks] SHARED_OFF reason=merge_data_missing game=%s missing=%u of=%u first=%s", g_version,
+                    missing, g_manifest.count, gone->delta);
+    g_manifestState.store(ok && !gone ? kReady : gone || g_manifestTries >= kManifestTries ? kUnusable : kUnread);
+    return ok && !gone;
 }
 
 // Reads the entry's merge data and applies it to the loaded file in `work`.
@@ -242,6 +264,7 @@ HOOK_DEFINE_TRAMPOLINE(LoadHook) {
                                   std::uint32_t* outAllocated, bool* outNeedDelete) {
         const char* path = request ? field<const char*>(request, kPath) : nullptr;
         const unsigned call = g_calls.fetch_add(1);
+        report::fileLoaded(call + 1);
         if (call < kSampleCalls)
             Logging.Log("[fieldworks] SHARED_SAMPLE call=%u path=%s caller_buffer=%u granule=%u device=%u", call,
                         path ? path : "(none)", request && field<void*>(request, kCallerBuffer) != nullptr,
